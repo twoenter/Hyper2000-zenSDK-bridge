@@ -23,23 +23,6 @@ The Node-RED Companion integration is not required. Run one automatic battery co
 5. Link **Control existing Hyper entity** to your HA server. Enable global context storage in that server configuration. Reuse one HA server configuration rather than creating duplicate connections.
 6. Deploy and test the direct report URL before adding the bridge or enabling automatic control.
 
-The main configuration starts like this:
-
-```javascript
-const prefix = 'hyper2000';
-msg.cfg = {
-    serial: 'YOUR_HYPER_SERIAL_NUMBER',
-    maxCharge: 1200,
-    maxDischarge: 1200,
-    control: true,
-    // Keep the entities and packs mappings from the supplied configuration node.
-};
-```
-
-This is an excerpt, not a replacement for the complete node. Set `control: false` if you want to verify telemetry with writes disabled. Set it back to `true` before control tests. The configured ceilings must be integer watts between 0 and 1200.
-
-The blue Action node is already configured for validated `msg.payload` input. Keep **Block Input Overrides disabled** and its fallback action set to `number.set_value`. The dispatcher builds a new payload from its validated plan, so HTTP clients cannot supply arbitrary HA actions or targets. The version 0.2.1 fix for the empty-action validation error is included.
-
 ## Entity mapping
 
 Replace any individual entity name that differs in your installation.
@@ -63,9 +46,9 @@ Use measurements for this specific Hyper2000, not manager totals covering multip
 
 Missing required readings produce HTTP 503. Missing optional readings are omitted; non-numeric optional readings that are present can still produce an error. The flow relies on source entity availability and does not independently prove that an unchanged reading is fresh.
 
-## Add expansion packs
+## Add battery packs
 
-The default `packs: []` is sufficient for total SOC and power. To include individual packs, edit that list in the same Configuration node:
+The default `packs: []` is sufficient for total SOC and power. To include individual batterypacks, edit that list in the same Configuration node:
 
 ```javascript
 packs: [
