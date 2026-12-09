@@ -35,8 +35,6 @@ Use the bridge when running the standard Home Assistant Node-RED add-on. If your
 
 ## Compatibility and status
 
-A maintainer reported approximately 24 hours of trouble-free operation with a Hyper2000, the Zendure-HA integration, the Home Assistant Node-RED add-on and **OmniBattery 1.6.1** on 9 December 2026. Other device firmware, integration versions and installations have not been comprehensively tested. The initial public add-on release is marked experimental.
-
 The virtual device identifies as `solarFlow2400AC`; this does not increase the Hyper2000's hardware rating. Only the implemented report/write API is emulated. Physical flash persistence, device reboot behaviour, mDNS discovery and the full zenSDK API are not reproduced. See the [flow limitations](nodered/README.md#limitations).
 
 Keep the HTTP API on a trusted local network. Run one automatic battery controller at a time.
