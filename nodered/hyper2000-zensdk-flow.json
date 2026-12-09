@@ -1,0 +1,263 @@
+[
+  {
+    "id": "hyper_zen_tab",
+    "type": "tab",
+    "label": "Hyper2000 → zenSDK",
+    "disabled": false,
+    "info": "Version 0.3.0. Direct Zendure-HA proxy. Edit the Configuration node. See nodered/README.md for installation and HTTP routing.",
+    "env": []
+  },
+  {
+    "id": "hyper_zen_get",
+    "type": "http in",
+    "z": "hyper_zen_tab",
+    "x": 130,
+    "y": 80,
+    "name": "GET /properties/report",
+    "url": "/properties/report",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "hyper_zen_config"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_post",
+    "type": "http in",
+    "z": "hyper_zen_tab",
+    "x": 130,
+    "y": 180,
+    "name": "POST /properties/write",
+    "url": "/properties/write",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "hyper_zen_config"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_config",
+    "type": "function",
+    "z": "hyper_zen_tab",
+    "x": 390,
+    "y": 130,
+    "name": "Configuration — edit here",
+    "func": "// EDIT THIS CONFIGURATION BLOCK.\n// Use the existing Zendure-HA entities; this flow does not create entities.\nconst prefix = 'hyper2000';\nmsg.cfg = {\n    serial: 'YOUR_HYPER_SERIAL_NUMBER',\n    maxCharge: 1200,\n    maxDischarge: 1200,\n    control: true, // false = read-only mode\n    entities: {\n        soc: `sensor.${prefix}_electric_level`,\n        mode: `select.${prefix}_ac_mode`,\n        input: `number.${prefix}_input_limit`,\n        output: `number.${prefix}_output_limit`,\n        minSoc: `number.${prefix}_min_soc`,\n        maxSoc: `number.${prefix}_soc_set`,\n        gridIn: `sensor.${prefix}_grid_input_power`,\n        gridOut: `sensor.${prefix}_output_home_power`,\n        batteryIn: `sensor.${prefix}_output_pack_power`,\n        batteryOut: `sensor.${prefix}_pack_input_power`,\n        solar: `sensor.${prefix}_solar_input_power`,\n        temperature: `sensor.${prefix}_hyper_tmp`,\n        voltage: `sensor.${prefix}_bat_volt`,\n        chargeCap: `sensor.${prefix}_charge_limit`,\n        dischargeCap: `sensor.${prefix}_inverse_max_power`,\n        packCount: `sensor.${prefix}_pack_num`,\n        fault: `sensor.${prefix}_fault_level`\n    },\n    // Optional expansion packs. Leave empty to report only total SOC and power.\n    // Example: { serial: 'YOUR_PACK_SERIAL', prefix: 'sensor.your_pack_serial', packType: 70 }\n    packs: []\n};\nreturn msg;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "hyper_zen_route"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_route",
+    "type": "switch",
+    "z": "hyper_zen_tab",
+    "x": 640,
+    "y": 130,
+    "name": "GET / POST",
+    "property": "req.method",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "GET",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "POST",
+        "vt": "str"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "wires": [
+      [
+        "hyper_zen_report"
+      ],
+      [
+        "hyper_zen_write"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_report",
+    "type": "function",
+    "z": "hyper_zen_tab",
+    "x": 900,
+    "y": 70,
+    "name": "Build SolarFlow report from Hyper entities",
+    "func": "function fail(code, text) { const e = new Error(text); e.code = code; throw e; }\nfunction answer(msg, code, payload) {\n    msg.statusCode = code;\n    msg.headers = {'Content-Type':'application/json','Cache-Control':'no-store'};\n    msg.payload = payload;\n    return msg;\n}\nfunction snapshot() {\n    const ha = global.get('homeassistant');\n    const s = ha?.homeAssistant?.states;\n    if (!s) fail(503, 'HA cache unavailable: enable global context store in the HA server configuration');\n    return s;\n}\nfunction read(s, id, required = true) {\n    const e = s[id];\n    if (!id || !e || e.state == null || ['','unknown','unavailable','none'].includes(String(e.state).toLowerCase())) {\n        if (required) fail(503, 'Entity unavailable: ' + id);\n        return undefined;\n    }\n    return String(e.state);\n}\nfunction num(s, id, required = true) {\n    const v = read(s,id,required);\n    if (v === undefined) return undefined;\n    if (!v.trim() || !Number.isFinite(Number(v))) fail(503, 'Invalid numeric reading: ' + id);\n    return Number(v);\n}\nfunction config(msg) {\n    const c = msg.cfg;\n    if (!c?.serial || (c.serial.includes('YOUR_HYPER') || c.serial.includes('VUL_HIER'))) fail(503, 'Set the Hyper2000 serial number in Configuration');\n    for (const key of ['maxCharge','maxDischarge']) {\n        if (!Number.isInteger(c[key]) || c[key] < 0 || c[key] > 1200) fail(503, key + ' must be between 0 and 1200 W');\n    }\n    return c;\n}\nfunction limits(c,s,v) {\n    const charge = num(s,c.entities.chargeCap,false);\n    const discharge = num(s,c.entities.dischargeCap,false);\n    if ((charge !== undefined && charge < 0) || (discharge !== undefined && discharge < 0)) fail(503, 'Negative device power limit');\n    return {\n        input: Math.floor(Math.min(c.maxCharge, charge ?? 1200)),\n        output: Math.floor(Math.min(c.maxDischarge, discharge ?? 1200, v.outputCap ?? 1200))\n    };\n}\nfunction virtual(c) {\n    const v = flow.get('hyper2000_virtual');\n    return v?.serial === c.serial ? v : {serial:c.serial, smartMode:1, outputCap:1200};\n}\n\ntry {\n    const c = config(msg), s = snapshot(), v = virtual(c), cap = limits(c,s,v), e = c.entities;\n    const soc = num(s,e.soc);\n    if (soc < 0 || soc > 100) fail(503, 'SOC outside 0..100%');\n    const mode = read(s,e.mode);\n    if (!['input','output'].includes(mode)) fail(503, 'Unknown AC mode: ' + mode);\n    const p = {\n        electricLevel:soc, acMode:mode === 'input' ? 1 : 2,\n        inputLimit:num(s,e.input), outputLimit:num(s,e.output),\n        minSoc:num(s,e.minSoc) * 10, socSet:num(s,e.maxSoc) * 10,\n        gridInputPower:num(s,e.gridIn), outputHomePower:num(s,e.gridOut),\n        outputPackPower:num(s,e.batteryIn), packInputPower:num(s,e.batteryOut),\n        chargeMaxLimit:cap.input, inverseMaxPower:cap.output,\n        smartMode:v.smartMode, dataReady:1, writeRsp:0\n    };\n    for (const key of ['gridInputPower','outputHomePower','outputPackPower','packInputPower']) {\n        if (p[key] < 0) fail(503, 'Directional power reading must be non-negative: ' + key);\n    }\n    const solar = num(s,e.solar,false), t = num(s,e.temperature,false), volts = num(s,e.voltage,false), fault = num(s,e.fault,false);\n    if (solar !== undefined) { p.solarInputPower=solar; p.pvStatus=solar > 0 ? 1 : 0; }\n    if (t !== undefined) p.hyperTmp=Math.round(t*10+2731);\n    if (volts !== undefined) p.BatVolt=Math.round(volts*100);\n    if (fault !== undefined) { p.faultLevel=fault; p.is_error=fault > 0 ? 1 : 0; }\n    if (!Array.isArray(c.packs) || c.packs.length > 6) fail(503,'Configure no more than six expansion packs');\n    const serials = new Set();\n    const packData = c.packs.map(b => {\n        if (!b.serial || serials.has(b.serial)) fail(503,'Missing or duplicate pack serial number');\n        serials.add(b.serial);\n        const level=num(s,b.prefix+'_soc_level');\n        if (level < 0 || level > 100) fail(503,'Invalid pack SOC');\n        const out={sn:b.serial,packType:b.packType ?? 70,socLevel:level};\n        for (const [field,suffix] of [['power','power'],['state','state'],['maxTemp','max_temp'],['totalVol','total_vol'],['minVol','min_vol'],['maxVol','max_vol']]) {\n            let val=read(s,b.prefix+'_'+suffix,false);\n            if (val === undefined) continue;\n            if (field==='state') {\n                val=({'standby':0,'charging':1,'discharging':2})[val.toLowerCase()] ?? Number(val);\n                if (![0,1,2].includes(val)) continue;\n            } else {\n                val=num(s,b.prefix+'_'+suffix);\n                if (field==='maxTemp') val=Math.round(val*10+2731);\n                if (['totalVol','minVol','maxVol'].includes(field)) {\n                    const unit=s[b.prefix+'_'+suffix]?.attributes?.unit_of_measurement;\n                    if (unit === 'V') val=Math.round(val*100);\n                    else if (unit === 'mV') val=Math.round(val/10);\n                    else fail(503,'Check the voltage unit of '+b.prefix+'_'+suffix);\n                }\n            }\n            out[field]=val;\n        }\n        return out;\n    });\n    const n=num(s,e.packCount,false);\n    p.packNum=packData.length || n || 0;\n    const timestamp=Math.floor(Date.now()/1000);\n    return answer(msg,200,{sn:c.serial,version:2,product:'solarFlow2400AC',productKey:'BC8B7F',timestamp,properties:p,packData});\n} catch (e) { return answer(msg,e.code || 500,{error:e.message}); }\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "hyper_zen_response"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_write",
+    "type": "function",
+    "z": "hyper_zen_tab",
+    "x": 880,
+    "y": 200,
+    "name": "Validate and translate write request",
+    "func": "function fail(code, text) { const e = new Error(text); e.code = code; throw e; }\nfunction answer(msg, code, payload) {\n    msg.statusCode = code;\n    msg.headers = {'Content-Type':'application/json','Cache-Control':'no-store'};\n    msg.payload = payload;\n    return msg;\n}\nfunction snapshot() {\n    const ha = global.get('homeassistant');\n    const s = ha?.homeAssistant?.states;\n    if (!s) fail(503, 'HA cache unavailable: enable global context store in the HA server configuration');\n    return s;\n}\nfunction read(s, id, required = true) {\n    const e = s[id];\n    if (!id || !e || e.state == null || ['','unknown','unavailable','none'].includes(String(e.state).toLowerCase())) {\n        if (required) fail(503, 'Entity unavailable: ' + id);\n        return undefined;\n    }\n    return String(e.state);\n}\nfunction num(s, id, required = true) {\n    const v = read(s,id,required);\n    if (v === undefined) return undefined;\n    if (!v.trim() || !Number.isFinite(Number(v))) fail(503, 'Invalid numeric reading: ' + id);\n    return Number(v);\n}\nfunction config(msg) {\n    const c = msg.cfg;\n    if (!c?.serial || (c.serial.includes('YOUR_HYPER') || c.serial.includes('VUL_HIER'))) fail(503, 'Set the Hyper2000 serial number in Configuration');\n    for (const key of ['maxCharge','maxDischarge']) {\n        if (!Number.isInteger(c[key]) || c[key] < 0 || c[key] > 1200) fail(503, key + ' must be between 0 and 1200 W');\n    }\n    return c;\n}\nfunction limits(c,s,v) {\n    const charge = num(s,c.entities.chargeCap,false);\n    const discharge = num(s,c.entities.dischargeCap,false);\n    if ((charge !== undefined && charge < 0) || (discharge !== undefined && discharge < 0)) fail(503, 'Negative device power limit');\n    return {\n        input: Math.floor(Math.min(c.maxCharge, charge ?? 1200)),\n        output: Math.floor(Math.min(c.maxDischarge, discharge ?? 1200, v.outputCap ?? 1200))\n    };\n}\nfunction virtual(c) {\n    const v = flow.get('hyper2000_virtual');\n    return v?.serial === c.serial ? v : {serial:c.serial, smartMode:1, outputCap:1200};\n}\n\ntry {\n    const c=config(msg), s=snapshot(), e=c.entities;\n    if (!c.control) fail(409,'Proxy is in read-only mode');\n    if (flow.get('hyper2000_busy')) fail(429,'A previous write request is still in progress');\n    let body=msg.payload;\n    if (typeof body==='string') { try { body=JSON.parse(body); } catch (_) { fail(400,'Invalid JSON'); } }\n    if (!body || typeof body!=='object' || Array.isArray(body) || body.sn !== c.serial) fail(400,'Invalid or missing serial number');\n    const p=body.properties;\n    if (!p || typeof p!=='object' || Array.isArray(p) || !Object.keys(p).length) fail(400,'A non-empty properties object is required');\n    for (const [key,val] of Object.entries(p)) {\n        if (!['acMode','inputLimit','outputLimit','minSoc','socSet','smartMode','inverseMaxPower'].includes(key)) fail(422,'Unsupported property: '+key);\n        if (typeof val!=='number' || !Number.isFinite(val) || !Number.isInteger(val)) fail(400,'An integer JSON number is required: '+key);\n    }\n    if ('acMode' in p && ![1,2].includes(p.acMode)) fail(422,'acMode must be 1 or 2');\n    if ('smartMode' in p && ![0,1].includes(p.smartMode)) fail(422,'smartMode must be 0 or 1');\n    for (const key of ['inputLimit','outputLimit','inverseMaxPower']) if (key in p && (p[key]<0 || p[key]>2400)) fail(422,key+' outside 0..2400');\n    if ('minSoc' in p && (p.minSoc<50 || p.minSoc>500 || p.minSoc%10)) fail(422,'minSoc must be 50..500 (5..50%)');\n    if ('socSet' in p && (p.socSet<700 || p.socSet>1000 || p.socSet%10)) fail(422,'socSet must be 700..1000 (70..100%)');\n    const v={...virtual(c)};\n    if ('smartMode' in p) v.smartMode=p.smartMode;\n    if ('inverseMaxPower' in p) v.outputCap=Math.min(c.maxDischarge,p.inverseMaxPower);\n    const cap=limits(c,s,v);\n    const current=read(s,e.mode);\n    if (!['input','output'].includes(current)) fail(503,'Unknown physical AC mode');\n    const mode='acMode' in p ? (p.acMode===1 ? 'input' : 'output') : current;\n    const operations=[];\n    function op(id,value,modeOp=false) {\n        const source=s[id]; read(s,id);\n        if (modeOp) {\n            if (!id.startsWith('select.') || !(source.attributes?.options || []).includes(value)) fail(503,'Invalid AC selection: '+id);\n            operations.push({action:'select.select_option',entity_id:id,data:{option:value}});\n        } else {\n            if (!id.startsWith('number.')) fail(503,'Not a number entity: '+id);\n            const a=source.attributes || {};\n            if ((Number.isFinite(a.min) && value<a.min) || (Number.isFinite(a.max) && value>a.max)) fail(422,'Outside HA entity bounds: '+id);\n            if (Number.isFinite(a.step) && a.step>0 && Number.isFinite(a.min) && Math.abs((value-a.min)/a.step-Math.round((value-a.min)/a.step))>1e-6) fail(422,'Value does not match the entity step size: '+id);\n            operations.push({action:'number.set_value',entity_id:id,data:{value}});\n        }\n    }\n    // Validate the entire plan before the first HA action runs.\n    if ('minSoc' in p) op(e.minSoc,p.minSoc/10);\n    if ('socSet' in p) op(e.maxSoc,p.socSet/10);\n    const inValue='inputLimit' in p ? Math.min(p.inputLimit,cap.input) : undefined;\n    const outValue='outputLimit' in p ? Math.min(p.outputLimit,cap.output) : undefined;\n    if ('acMode' in p && mode!==current) {\n        op(e.input,0); op(e.output,0); op(e.mode,mode,true);\n    }\n    // Limits are independent settings; acMode determines which direction is active.\n    if (inValue!==undefined) op(e.input,inValue);\n    if (outValue!==undefined) op(e.output,outValue);\n    if ('inverseMaxPower' in p && outValue===undefined) {\n        const actual=num(s,e.output);\n        if (actual>cap.output) op(e.output,cap.output);\n    }\n    // Mode-only writes are valid even if the relay is already in that position.\n    if ('acMode' in p && mode===current && operations.length===0) op(e.mode,mode,true);\n    msg.operations=operations;\n    msg.pendingVirtual=v;\n    msg.proxySerial=c.serial;\n    msg.powerClamped=(inValue!==undefined && inValue!==p.inputLimit) || (outValue!==undefined && outValue!==p.outputLimit);\n    // Only the dispatcher can turn this validated plan into a service call.\n    flow.set('hyper2000_busy',true);\n    return [msg,null];\n} catch (e) { return [null,answer(msg,e.code || 500,{error:e.message})]; }\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "hyper_zen_next"
+      ],
+      [
+        "hyper_zen_response"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_next",
+    "type": "function",
+    "z": "hyper_zen_tab",
+    "x": 1130,
+    "y": 200,
+    "name": "Next HA action / complete",
+    "func": "if (msg.operations.length) {\n    msg.ha=msg.operations.shift();\n    // Only the prevalidated plan is sent to HA; never forward the HTTP body.\n    msg.payload={\n        action: msg.ha.action,\n        target: {entity_id: [msg.ha.entity_id]},\n        data: {...msg.ha.data}\n    };\n    return [msg,null];\n}\nflow.set('hyper2000_virtual',msg.pendingVirtual);\nflow.set('hyper2000_busy',false);\nmsg.statusCode=200;\nmsg.headers={'Content-Type':'application/json','Cache-Control':'no-store'};\nmsg.payload={sn:msg.proxySerial,properties:{writeRsp:0}};\nif (msg.powerClamped) msg.payload.proxy={powerLimited:true};\nreturn [null,msg];\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "hyper_zen_action"
+      ],
+      [
+        "hyper_zen_response"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_action",
+    "type": "api-call-service",
+    "z": "hyper_zen_tab",
+    "x": 1140,
+    "y": 320,
+    "name": "Control existing Hyper entity",
+    "server": "hyper_zen_ha",
+    "version": 7,
+    "debugenabled": false,
+    "action": "number.set_value",
+    "floorId": [],
+    "areaId": [],
+    "deviceId": [],
+    "entityId": [],
+    "labelId": [],
+    "data": "{}",
+    "dataType": "json",
+    "mergeContext": "",
+    "mustacheAltTags": false,
+    "outputProperties": [],
+    "queue": "none",
+    "blockInputOverrides": false,
+    "domain": "number",
+    "service": "set_value",
+    "wires": [
+      [
+        "hyper_zen_next"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_catch",
+    "type": "catch",
+    "z": "hyper_zen_tab",
+    "x": 850,
+    "y": 430,
+    "name": "HA action error",
+    "scope": [
+      "hyper_zen_action"
+    ],
+    "uncaught": false,
+    "wires": [
+      [
+        "hyper_zen_failure"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_failure",
+    "type": "function",
+    "z": "hyper_zen_tab",
+    "x": 1130,
+    "y": 430,
+    "name": "Return HTTP error",
+    "func": "flow.set('hyper2000_busy',false);\nmsg.statusCode=502;\nmsg.headers={'Content-Type':'application/json','Cache-Control':'no-store'};\nmsg.payload={error:'HA action failed; check the actual Hyper state and Node-RED log. Some operations may already have completed.'};\nreturn msg;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "hyper_zen_response"
+      ]
+    ]
+  },
+  {
+    "id": "hyper_zen_response",
+    "type": "http response",
+    "z": "hyper_zen_tab",
+    "x": 1440,
+    "y": 130,
+    "name": "zenSDK JSON response",
+    "statusCode": "",
+    "headers": {},
+    "wires": []
+  },
+  {
+    "id": "hyper_zen_ha",
+    "type": "server",
+    "name": "Home Assistant",
+    "version": 6,
+    "addon": true,
+    "rejectUnauthorizedCerts": true,
+    "ha_boolean": [
+      "y",
+      "yes",
+      "true",
+      "on",
+      "home",
+      "open"
+    ],
+    "connectionDelay": true,
+    "cacheJson": true,
+    "heartbeat": false,
+    "heartbeatInterval": "30",
+    "enableGlobalContextStore": true
+  }
+]

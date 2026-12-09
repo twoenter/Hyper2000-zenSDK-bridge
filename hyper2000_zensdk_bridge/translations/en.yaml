@@ -1,0 +1,20 @@
+configuration:
+  node_red_url:
+    name: Node-RED base URL
+    description: >-
+      The reachable base URL of your Node-RED HTTP nodes, for example
+      http://192.168.1.10:1880/endpoint. Do not append /properties/report
+      or /properties/write. Use the same protocol and port as the working
+      direct Node-RED report URL.
+  username:
+    name: Node-RED HTTP username
+    description: >-
+      Optional username for the Node-RED HTTP endpoints (http_node settings).
+      This is not your Home Assistant account or editor login.
+  password:
+    name: Node-RED HTTP password
+    description: >-
+      Optional password for the Node-RED HTTP endpoints. Leave empty when
+      those endpoints do not require authentication.
+network:
+  8089/tcp: Local zenSDK API port for OmniBattery (default 8089)

@@ -1,0 +1,26 @@
+name: Hyper2000 zenSDK Bridge
+version: '0.3.0'
+slug: hyper2000_zensdk_bridge
+description: Connect OmniBattery to the zenSDK endpoints of your Hyper2000 Node-RED flow.
+url: https://github.com/twoenter/Hyper2000-zenSDK-bridge/tree/main/hyper2000_zensdk_bridge
+arch:
+  - aarch64
+  - amd64
+  - armv7
+startup: application
+boot: auto
+init: false
+stage: experimental
+webui: http://[HOST]:[PORT:8089]/properties/report
+ports:
+  8089/tcp: 8089
+ports_description:
+  8089/tcp: Local zenSDK HTTP API for OmniBattery
+options:
+  node_red_url: http://homeassistant.local:1880/endpoint
+  username: ''
+  password: ''
+schema:
+  node_red_url: url
+  username: str?
+  password: password?
