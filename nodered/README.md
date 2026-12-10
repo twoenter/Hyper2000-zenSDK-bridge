@@ -130,8 +130,6 @@ The reported working client version is **OmniBattery 1.6.1**:
 4. Set maximum charge/discharge power to no more than 1200 W, or a lower appropriate limit.
 5. Test low-power charge, stop and discharge before enabling automatic control.
 
-A maintainer reported approximately 24 hours of trouble-free operation on 9 December 2026 after the Action-node fix. This is a field report for one setup, not certification of every firmware or integration version.
-
 ## API behaviour
 
 | Property | Behaviour |
