@@ -4,6 +4,8 @@ Expose an existing Zendure Hyper2000 as a virtual **SolarFlow 2400 AC** for Omni
 
 [Download the importable flow](https://raw.githubusercontent.com/twoenter/Hyper2000-zenSDK-bridge/main/nodered/hyper2000-zensdk-flow.json)
 
+![Nodered flow](https://github.com/twoenter/Hyper2000-zenSDK-bridge/blob/main/Screenshot%20nodered.png)
+
 ## Requirements
 
 - A working Hyper2000 in the [Zendure-HA integration](https://github.com/Zendure/Zendure-HA).
