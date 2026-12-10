@@ -6,6 +6,8 @@ The Node-RED flow reads the real Hyper2000 entities and exposes a virtual SolarF
 
 No Home Assistant package, extra battery integration or helper entities are required.
 
+![Screenshot of the Zendure Hyper2000 in Omnibattery](https://github.com/twoenter/Hyper2000-zenSDK-bridge/blob/main/Screenshot%20Omnibattery.png)
+
 ## Install
 
 [![Add this add-on repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Ftwoenter%2FHyper2000-zenSDK-bridge)
