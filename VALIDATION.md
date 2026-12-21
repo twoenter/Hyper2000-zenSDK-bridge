@@ -1,25 +1,26 @@
-# Validation report — 0.3.0
+# Validation report — 0.4.0
 
-Prepared on 9 December 2026. Runtime checks were performed in a development environment, not on the maintainer's live Home Assistant host.
+Checked on 17 December 2026 in the preparation environment. These are development checks, not a live Hyper2000 or installed Node-RED test.
 
 | Check | Result |
 | --- | --- |
-| Generated-flow Node tests | 20 passed, 0 failed |
+| Generated-flow Node tests | 35 passed, 0 failed |
 | Local HTTP bridge tests | 5 passed, 0 failed |
 | Repository metadata, single add-on manifest and English UI labels | Passed |
 | Generated flow matches its source | Passed |
 | Local Markdown links and add-repository badge target | Passed |
-| Bridge implementation comparison with the tested prototype | Identical after normalizing string constants: display/log/error text changed, forwarding logic unchanged |
-| Docker builds | Not run locally: Docker is unavailable in the preparation environment |
-| GitHub Actions | Workflow prepared; not executed on GitHub during preparation |
-| Fresh repository installation through Supervisor | Not run in the preparation environment |
+| Docker builds | Not run locally |
+| GitHub Actions | Not run on GitHub during preparation |
+| Supervisor installation, installed Node-RED and Zephyr/OmniBattery hardware test | Not run |
+
+## Behaviour covered
+
+The tests execute the function bodies from the actual importable JSON flow. They check delayed HA limit feedback, intermediate zeroing on direction changes, accepted clamped values, independent measured power, early confirmation, 15-second expiry, successive unconfirmed writes without renewal, physical feedback after expiry, SOC-only writes, failures, unavailable entities, entity-mapping changes, raw fault severity without an invented `is_error`, valid HA Action payloads and numeric/string pack telemetry conversions. Five loopback HTTP tests exercise the forwarding bridge.
+
+The local simulator cannot establish how the installed Zendure-HA version or Hyper firmware stores parameters. Physical `smartMode` support and flash persistence over the legacy MQTT path remain unresolved.
 
 ## Field evidence
 
-Before this publication preparation, the maintainer reported approximately 24 hours of trouble-free operation of the working Hyper2000 setup with OmniBattery 1.6.1. The English publication layout and fresh repository installation still need a smoke test after upload. The field report is not a broad compatibility guarantee for other clients, integration versions, firmware or architectures.
+Before this release, the maintainer reported approximately 24 hours of trouble-free operation of an earlier working Hyper2000 setup with OmniBattery 1.6.1. That observation does not validate this new reporting implementation or Zephyr compatibility. Complete the smoke test in RELEASE-0.4.0.md before announcing tested hardware compatibility.
 
-## Checks included for publication
-
-The GitHub workflow repeats the repository and behaviour checks, then builds and Python-compiles the container for all manifest architectures: amd64, aarch64 and legacy armv7. It does not publish an image or release. Check those jobs and complete the fresh-install test in PUBLISHING.md before announcing v0.3.0.
-
-The manifest intentionally omits `image`; Supervisor builds the add-on from the included Dockerfile, so installation does not depend on a registry package that has not been published.
+The GitHub workflow repeats the repository and behaviour checks and builds the container for amd64, aarch64 and armv7. The manifest omits `image`; Supervisor builds the add-on from the included Dockerfile.

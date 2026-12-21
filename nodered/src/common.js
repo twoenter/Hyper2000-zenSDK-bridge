@@ -46,3 +46,30 @@ function virtual(c) {
     const v = flow.get('hyper2000_virtual');
     return v?.serial === c.serial ? v : {serial:c.serial, smartMode:1, outputCap:1200};
 }
+// Zendure-HA updates the limit entities only after the Hyper reports them back, and a
+// direction change takes several HA actions. Without this, a client reads stale or
+// intermediate settings that nobody requested.
+const HOLD_MS = 15000;     // longest time the previous settings are held during a write
+function physicalSettings(c,s) {
+    const mode = read(s,c.entities.mode);
+    if (!['input','output'].includes(mode)) fail(503, 'Unknown AC mode: ' + mode);
+    return {mode, input:num(s,c.entities.input), output:num(s,c.entities.output)};
+}
+function controlKey(c) {
+    return JSON.stringify([c.serial,c.entities.mode,c.entities.input,c.entities.output]);
+}
+function reportedSettings(c,s) {
+    const actual = physicalSettings(c,s); // unavailable entities still fail
+    const valid = x => x?.key === controlKey(c) && Date.now() < x.until;
+    const held = flow.get('hyper2000_held');
+    if (flow.get('hyper2000_busy') && valid(held)) return held.settings;
+    const commanded = flow.get('hyper2000_commanded');
+    if (commanded?.key !== controlKey(c)) return actual;
+    const want = commanded.settings;
+    if (want.mode === actual.mode && want.input === actual.input && want.output === actual.output) {
+        // Confirmed: from now on every change of the physical settings is visible at once.
+        flow.set('hyper2000_commanded',undefined);
+        return actual;
+    }
+    return valid(commanded) ? want : actual;
+}

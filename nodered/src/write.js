@@ -54,11 +54,25 @@ try {
     }
     // Mode-only writes are valid even if the relay is already in that position.
     if ('acMode' in p && mode===current && operations.length===0) op(e.mode,mode,true);
+    const before=reportedSettings(c,s), after={...before};
+    let changesPower=false;
+    for (const {entity_id,data} of operations) {
+        if (entity_id===e.mode) after.mode=data.option;
+        else if (entity_id===e.input) after.input=data.value;
+        else if (entity_id===e.output) after.output=data.value;
+        else continue;
+        changesPower=true;
+    }
+    msg.pendingCommand=changesPower ? {serial:c.serial,key:controlKey(c),settings:after} : undefined;
     msg.operations=operations;
     msg.pendingVirtual=v;
     msg.proxySerial=c.serial;
     msg.powerClamped=(inValue!==undefined && inValue!==p.inputLimit) || (outValue!==undefined && outValue!==p.outputLimit);
     // Only the dispatcher can turn this validated plan into a service call.
+    const previous=flow.get('hyper2000_commanded');
+    // Keep one deadline across successive unconfirmed commands, even after expiry.
+    const deadline=previous?.key===controlKey(c) ? previous.until : Date.now()+HOLD_MS;
+    flow.set('hyper2000_held',{key:controlKey(c),settings:before,until:Math.min(Date.now()+HOLD_MS,deadline)});
     flow.set('hyper2000_busy',true);
     return [msg,null];
 } catch (e) { return [null,answer(msg,e.code || 500,{error:e.message})]; }

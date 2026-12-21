@@ -4,8 +4,6 @@ Expose an existing Zendure Hyper2000 as a virtual **SolarFlow 2400 AC** for Omni
 
 [Download the importable flow](https://raw.githubusercontent.com/twoenter/Hyper2000-zenSDK-bridge/main/nodered/hyper2000-zensdk-flow.json)
 
-![Nodered flow](https://github.com/twoenter/Hyper2000-zenSDK-bridge/blob/main/Screenshot%20nodered.png)
-
 ## Requirements
 
 - A working Hyper2000 in the [Zendure-HA integration](https://github.com/Zendure/Zendure-HA).
@@ -24,6 +22,23 @@ The Node-RED Companion integration is not required. Run one automatic battery co
 4. Check `prefix` and every entity mapping against Developer Tools → States in Home Assistant. The default prefix is `hyper2000`; your installation might use `hyper_2000` or another name.
 5. Link **Control existing Hyper entity** to your HA server. Enable global context storage in that server configuration. Reuse one HA server configuration rather than creating duplicate connections.
 6. Deploy and test the direct report URL before adding the bridge or enabling automatic control.
+
+The main configuration starts like this:
+
+```javascript
+const prefix = 'hyper2000';
+msg.cfg = {
+    serial: 'YOUR_HYPER_SERIAL_NUMBER',
+    maxCharge: 1200,
+    maxDischarge: 1200,
+    control: true,
+    // Keep the entities and packs mappings from the supplied configuration node.
+};
+```
+
+This is an excerpt, not a replacement for the complete node. Set `control: false` if you want to verify telemetry with writes disabled. Set it back to `true` before control tests. The configured ceilings must be integer watts between 0 and 1200.
+
+The blue Action node is already configured for validated `msg.payload` input. Keep **Block Input Overrides disabled** and its fallback action set to `number.set_value`. The dispatcher builds a new payload from its validated plan, so HTTP clients cannot supply arbitrary HA actions or targets. The version 0.2.1 fix for the empty-action validation error is included.
 
 ## Entity mapping
 
@@ -48,9 +63,9 @@ Use measurements for this specific Hyper2000, not manager totals covering multip
 
 Missing required readings produce HTTP 503. Missing optional readings are omitted; non-numeric optional readings that are present can still produce an error. The flow relies on source entity availability and does not independently prove that an unchanged reading is fresh.
 
-## Add battery packs
+## Add expansion packs
 
-The default `packs: []` is sufficient for total SOC and power. To include individual batterypacks, edit that list in the same Configuration node:
+The default `packs: []` is sufficient for total SOC and power. To include individual packs, edit that list in the same Configuration node:
 
 ```javascript
 packs: [
@@ -130,6 +145,8 @@ The reported working client version is **OmniBattery 1.6.1**:
 4. Set maximum charge/discharge power to no more than 1200 W, or a lower appropriate limit.
 5. Test low-power charge, stop and discharge before enabling automatic control.
 
+A maintainer reported approximately 24 hours of trouble-free operation on 9 December 2026 after the Action-node fix. This is a field report for one setup, not certification of every firmware or integration version.
+
 ## API behaviour
 
 | Property | Behaviour |
@@ -186,3 +203,19 @@ Commit both the source and regenerated JSON. The public export contains placehol
 [Open an issue](https://github.com/twoenter/Hyper2000-zenSDK-bridge/issues) with your component versions, a redacted error and relevant action/measurement timestamps. Do not include passwords, tokens or real serial numbers unless you intend to publish them.
 
 This flow is maintained by [twoenter](https://github.com/twoenter) under the [MIT license](../LICENSE). Zendure-HA, OmniBattery and the Home Assistant WebSocket nodes are separate projects with their own licenses.
+
+## Command reporting in 0.4.0
+
+Zendure-HA may update the limit entities only after device feedback arrives. During an HA write sequence, GET reports the settings visible just before the sequence, for at most 15 seconds. Immediately before returning HTTP 200, the flow switches to the accepted settings after clamping. This only acknowledges successful HA action calls, not physical completion by the inverter.
+
+Only `acMode`, `inputLimit` and `outputLimit` are temporarily substituted. SOC, measured power and all other telemetry remain live. Once all three physical settings match, substitution stops. Otherwise it expires 15 seconds after the first unconfirmed successful request. Further power requests and SOC-only writes do not extend that deadline. After expiry, further requests continue to report the physical values until the latest target is confirmed. Errors clear the substitution; unavailable required entities still produce HTTP 503. Context is scoped to the serial and the three mapped entities.
+
+A successful write therefore does not guarantee that Zephyr will stay active: after timeout, a genuine mismatch must remain visible. Inspect Zephyr's `foreign_report` and the raw HA entities if this happens. A hung HA action remains busy; investigate the connection before redeploying rather than sending overlapping writes.
+
+`faultLevel` is passed through when available. It is not a documented binary error flag for this bridge, so the flow does not synthesize `is_error` from it. This change does not add fault decoding or bypass unavailable-entity errors.
+
+### Local MQTT and smartMode
+
+`smartMode` is still virtual compatibility state; it is not sent to the Hyper by this flow. In the reviewed Zendure-HA source, direct entity writes publish a single property over MQTT. The generic zenSDK documentation describes `smartMode: 1` as avoiding flash writes, but that does not establish support or persistence behaviour on a Hyper2000 using the legacy MQTT protocol. Your installed integration version and Hyper firmware need verification before claiming flash protection. This release intentionally does not inject an undocumented MQTT property or change to a different device-control API.
+
+Sources: [Zendure-HA entity writer](https://github.com/Zendure/Zendure-HA/blob/master/custom_components/zendure_ha/device.py), [Hyper2000 device implementation](https://github.com/Zendure/Zendure-HA/blob/master/custom_components/zendure_ha/devices/hyper2000.py), [generic zenSDK smartMode documentation](https://github.com/Zendure/zenSDK/blob/main/docs/en_properties.md).

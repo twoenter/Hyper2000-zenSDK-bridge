@@ -1,4 +1,4 @@
-# Publishing version 0.3.0
+# Publishing
 
 The prepared layout targets:
 
@@ -61,7 +61,7 @@ After merging the files:
 
 ## Tag and announce
 
-Once checks and the fresh installation pass, create a GitHub release tagged `v0.3.0`, using CHANGELOG.md as the basis for release notes. The public installation URL is the repository URL above, also embedded in the add-repository badge.
+For this combined release, use tag `v0.4.0` and the notes in RELEASE-0.4.0.md after the checks and installation smoke test pass. The public installation URL is the repository URL above, also embedded in the add-repository badge.
 
 For a future add-on release, change `version`, update its changelog and publish the changed files. Because this release builds on the device, no container-registry publishing step is involved. If moving to prebuilt images later, publish the matching image tags before referencing them in the manifest.
 
