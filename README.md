@@ -2,7 +2,7 @@
 
 Release **0.4.0** includes bounded command reporting for delayed Hyper feedback, the HA Action fix and the pack telemetry JavaScript fix. See [release notes and update checks](RELEASE-0.4.0.md).
 
-Use a **Zendure Hyper2000** with **OmniBattery** through the existing [Zendure-HA integration](https://github.com/Zendure/Zendure-HA).
+Use a **Zendure Hyper2000** with **OmniBattery** or **ZEPHYR** through the existing [Zendure-HA integration](https://github.com/Zendure/Zendure-HA).
 
 The Node-RED flow reads the real Hyper2000 entities and exposes a virtual SolarFlow 2400 AC API. The Home Assistant bridge add-on forwards that API from Node-RED's `/endpoint` path to the root paths expected by OmniBattery. Power remains limited to **1200 W per direction**, or a lower configured/device limit.
 
