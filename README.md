@@ -1,12 +1,12 @@
 # Hyper2000 zenSDK Bridge
 
+Release **0.4.0** includes bounded command reporting for delayed Hyper feedback, the HA Action fix and the pack telemetry JavaScript fix. See [release notes and update checks](RELEASE-0.4.0.md).
+
 Use a **Zendure Hyper2000** with **OmniBattery** through the existing [Zendure-HA integration](https://github.com/Zendure/Zendure-HA).
 
 The Node-RED flow reads the real Hyper2000 entities and exposes a virtual SolarFlow 2400 AC API. The Home Assistant bridge add-on forwards that API from Node-RED's `/endpoint` path to the root paths expected by OmniBattery. Power remains limited to **1200 W per direction**, or a lower configured/device limit.
 
 No Home Assistant package, extra battery integration or helper entities are required.
-
-![Screenshot of the Zendure Hyper2000 in Omnibattery](https://github.com/twoenter/Hyper2000-zenSDK-bridge/blob/main/Screenshot%20Omnibattery.png)
 
 ## Install
 
@@ -36,6 +36,8 @@ The bridge is built on your Home Assistant device during installation. A prebuil
 Use the bridge when running the standard Home Assistant Node-RED add-on. If your Node-RED installation already exposes the two routes at the HTTP root, you can connect OmniBattery directly to it.
 
 ## Compatibility and status
+
+A maintainer reported approximately 24 hours of trouble-free operation with a Hyper2000, the Zendure-HA integration, the Home Assistant Node-RED add-on and **OmniBattery 1.6.1** on 9 December 2026. Other device firmware, integration versions and installations have not been comprehensively tested. The initial public add-on release is marked experimental.
 
 The virtual device identifies as `solarFlow2400AC`; this does not increase the Hyper2000's hardware rating. Only the implemented report/write API is emulated. Physical flash persistence, device reboot behaviour, mDNS discovery and the full zenSDK API are not reproduced. See the [flow limitations](nodered/README.md#limitations).
 

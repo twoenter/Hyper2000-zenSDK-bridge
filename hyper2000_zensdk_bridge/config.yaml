@@ -1,5 +1,5 @@
 name: Hyper2000 zenSDK Bridge
-version: '0.3.0'
+version: '0.4.0'
 slug: hyper2000_zensdk_bridge
 description: Connect OmniBattery to the zenSDK endpoints of your Hyper2000 Node-RED flow.
 url: https://github.com/twoenter/Hyper2000-zenSDK-bridge/tree/main/hyper2000_zensdk_bridge

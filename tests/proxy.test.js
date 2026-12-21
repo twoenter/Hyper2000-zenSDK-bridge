@@ -156,3 +156,121 @@ test('public example serials must be replaced before reads or writes',()=>{
   assert.equal(h.calls.length,0);
  }
 });
+test('pack states and numeric telemetry remain correctly typed after conversion',()=>{
+ for(const [state,expected] of [['standby',0],['Charging',1],['discharging',2],['0',0],['1',1],['2',2],['unknown_state',undefined]]) {
+  const h=harness();h.cfg.packs=[{serial:'PACK_TEST',prefix:'sensor.pack'}];
+  const values={soc_level:['55','%'],state:[state,undefined],power:['0','W'],max_temp:['-10','°C'],total_vol:['51.25','V'],min_vol:['3250','mV'],max_vol:['3.4','V']};
+  for(const [key,[value,unit]] of Object.entries(values))h.s['sensor.pack_'+key]={state:value,attributes:{unit_of_measurement:unit}};
+  const r=h.get();assert.equal(r.statusCode,200);
+  const pack=r.payload.packData[0];
+  assert.equal(pack.state,expected);assert.equal(pack.power,0);assert.equal(pack.maxTemp,2631);
+  assert.equal(pack.totalVol,5125);assert.equal(pack.minVol,325);assert.equal(pack.maxVol,340);
+  for(const key of ['socLevel','power','maxTemp','totalVol','minVol','maxVol'])assert.equal(typeof pack[key],'number',key);
+ }
+});
+test('invalid pack readings still fail instead of being coerced to zero',()=>{
+ for(const value of ['not-a-number','   ']) {
+  const h=harness();h.cfg.packs=[{serial:'PACK_TEST',prefix:'sensor.pack'}];
+  h.s['sensor.pack_soc_level']={state:'55',attributes:{}};
+  h.s['sensor.pack_max_temp']={state:value,attributes:{unit_of_measurement:'°C'}};
+  assert.equal(h.get().statusCode,503);
+ }
+});
+
+
+// Zendure-HA behaviour: the select changes at once, a limit only after the Hyper reports it.
+function limits(h) {const p=h.get().payload.properties;return [p.acMode,p.inputLimit,p.outputLimit];}
+function atTime(run) {
+ const real=Date.now;let now=1e12;Date.now=()=>now;
+ try { run(ms=>{now+=ms;}); } finally { Date.now=real; }
+}
+function lagging(h) {
+ const late=[];
+ return {late,apply:()=>{for(const [id,v] of late.splice(0))h.s[id].state=String(v);},
+  write:(properties,during=()=>{})=>{
+   const [m,error]=h.plan(properties);assert.equal(error,null);
+   for(let i=0;i<20;i++) {
+    during();
+    const [action,done]=h.invoke('next',m);
+    if(done)return done;
+    const {target,data}=action.payload,id=target.entity_id[0];
+    if('option' in data)h.s[id].state=data.option;else late.push([id,data.value]);
+   }
+   throw Error('dispatcher did not finish');
+  }};
+}
+test('a direction change never shows intermediate or stale settings',()=>atTime(()=>{
+ const h=harness(),ha=lagging(h);h.set('output',500,{min:0,max:1200,step:1});
+ const during=[];
+ ha.write({smartMode:1,acMode:1,inputLimit:300,outputLimit:0},()=>during.push(limits(h)));
+ assert.ok(during.length>3);for(const seen of during)assert.deepEqual(seen,[2,0,500]);
+ assert.deepEqual(limits(h),[1,300,0]);
+ h.s[h.cfg.entities.output].state='0';assert.deepEqual(limits(h),[1,300,0]);
+ ha.apply();assert.deepEqual(limits(h),[1,300,0]);
+}));
+test('after confirmation a change made elsewhere is visible at once',()=>atTime(()=>{
+ const h=harness();h.write({acMode:2,inputLimit:0,outputLimit:400});
+ assert.deepEqual(limits(h),[2,0,400]);
+ h.s[h.cfg.entities.output].state='700';assert.deepEqual(limits(h),[2,0,700]);
+}));
+test('an unconfirmed command expires and the physical settings return',()=>atTime(tick=>{
+ const h=harness(),ha=lagging(h);ha.write({inputLimit:0,outputLimit:400});
+ tick(14999);assert.deepEqual(limits(h),[2,0,400]);
+ tick(1);assert.deepEqual(limits(h),[2,0,100]);
+}));
+test('the accepted command is shown after clamping; measured power stays real',()=>atTime(()=>{
+ const h=harness(),ha=lagging(h);h.cfg.maxDischarge=800;
+ assert.equal(ha.write({outputLimit:2400}).payload.proxy.powerLimited,true);
+ assert.deepEqual(limits(h),[2,0,800]);assert.equal(h.get().payload.properties.outputHomePower,100);
+}));
+test('a SOC write keeps the pending power command and does not extend it',()=>atTime(tick=>{
+ const h=harness(),ha=lagging(h);ha.write({outputLimit:400});tick(10000);
+ ha.write({minSoc:150,socSet:900});assert.deepEqual(limits(h),[2,0,400]);
+ tick(5000);assert.deepEqual(limits(h),[2,0,100]);
+}));
+test('a failed action and a lost write both return to the physical settings',()=>atTime(tick=>{
+ const h=harness();let [m]=h.plan({acMode:1,inputLimit:300,outputLimit:0});
+ h.execute(m,1);assert.deepEqual(limits(h),[2,0,100]);
+ [m]=h.plan({outputLimit:400});h.s[h.cfg.entities.output].state='50';
+ assert.deepEqual(limits(h),[2,0,100]);tick(15000);assert.deepEqual(limits(h),[2,0,50]);
+}));
+test('an unavailable limit entity still fails while a command is pending',()=>atTime(()=>{
+ const h=harness(),ha=lagging(h);ha.write({outputLimit:400});
+ h.s[h.cfg.entities.output].state='unavailable';assert.equal(h.get().statusCode,503);
+}));
+
+test('successive power requests cannot extend the original feedback deadline',()=>atTime(tick=>{
+ const h=harness(),ha=lagging(h);ha.write({outputLimit:400});
+ tick(10000);ha.write({outputLimit:500});assert.deepEqual(limits(h),[2,0,500]);
+ tick(5000);assert.deepEqual(limits(h),[2,0,100]);
+ ha.write({outputLimit:600});assert.deepEqual(limits(h),[2,0,100]);
+ tick(15000);ha.write({outputLimit:700});assert.deepEqual(limits(h),[2,0,100]);
+ ha.apply();assert.deepEqual(limits(h),[2,0,700]);
+ ha.write({outputLimit:800});assert.deepEqual(limits(h),[2,0,800]);
+}));
+test('an in-progress write cannot hide a previously expired mismatch',()=>atTime(tick=>{
+ const h=harness(),ha=lagging(h);ha.write({outputLimit:400});tick(15000);
+ const [m,error]=h.plan({outputLimit:500});assert.equal(error,null);
+ assert.deepEqual(limits(h),[2,0,100]);h.invoke('failure',m);
+}));
+test('a mode-only change reports both limits reset by the physical sequence',()=>atTime(()=>{
+ const h=harness(),ha=lagging(h);ha.write({acMode:1});
+ assert.deepEqual(limits(h),[1,0,0]);
+}));
+test('a changed entity mapping cannot reuse another device control overlay',()=>atTime(()=>{
+ const h=harness(),ha=lagging(h);ha.write({outputLimit:400});
+ const old=h.cfg.entities.output;h.cfg.entities.output='number.other_output';
+ h.s[h.cfg.entities.output]={...h.s[old],state:'77'};
+ assert.deepEqual(limits(h),[2,0,77]);
+}));
+test('an HA failure discards both earlier optimistic settings and current hold',()=>atTime(()=>{
+ const h=harness(),ha=lagging(h);ha.write({outputLimit:400});
+ const [m]=h.plan({outputLimit:500});h.invoke('failure',m);
+ assert.deepEqual(limits(h),[2,0,100]);
+}));
+test('fault severity is forwarded without inventing a binary device failure',()=>{
+ for(const severity of [0,1,2,99]) {
+  const h=harness();h.set('fault',severity);const p=h.get().payload.properties;
+  assert.equal(p.faultLevel,severity);assert.equal('is_error' in p,false);
+ }
+});

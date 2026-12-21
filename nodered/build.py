@@ -10,7 +10,7 @@ def fn(key,title,x,y,source,outputs,wires):
 def src(name):return (R/'src'/name).read_text()
 common=src('common.js')
 server=dict(id=P+'ha',type='server',name='Home Assistant',version=6,addon=True,rejectUnauthorizedCerts=True,ha_boolean=['y','yes','true','on','home','open'],connectionDelay=True,cacheJson=True,heartbeat=False,heartbeatInterval='30',enableGlobalContextStore=True)
-ns=[dict(id=T,type='tab',label='Hyper2000 → zenSDK',disabled=False,info='Version 0.3.0. Direct Zendure-HA proxy. Edit the Configuration node. See nodered/README.md for installation and HTTP routing.',env=[]),
+ns=[dict(id=T,type='tab',label='Hyper2000 → zenSDK',disabled=False,info='Flow version 0.4.0. Direct Zendure-HA proxy. Edit the Configuration node. See nodered/README.md for installation and HTTP routing.',env=[]),
  node('get','http in',130,80,name='GET /properties/report',url='/properties/report',method='get',upload=False,swaggerDoc='',wires=[[P+'config']]),
  node('post','http in',130,180,name='POST /properties/write',url='/properties/write',method='post',upload=False,swaggerDoc='',wires=[[P+'config']]),
  fn('config','Configuration — edit here',390,130,src('config.js'),1,[['route']]),

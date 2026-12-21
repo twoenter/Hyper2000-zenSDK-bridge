@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — 2026-12-17
+
+- Align the add-on version with the accompanying 0.4.0 flow release.
+- HTTP forwarding, options and port mapping are unchanged. Updating the add-on does not update an imported Node-RED flow.
+
 ## 0.3.0 — 2026-12-09
 
 - Translate the display name, configuration descriptions, runtime log and setup error into English.

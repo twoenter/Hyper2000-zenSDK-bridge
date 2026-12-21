@@ -22,7 +22,7 @@ def make_handler(options):
         headers['Authorization']='Basic '+base64.b64encode(credentials).decode()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version='Hyper2000Bridge/0.3.0'
+        server_version='Hyper2000Bridge/0.4.0'
         def log_message(self, fmt, *args):
             # Never log credentials, request bodies, or headers.
             print('bridge:',fmt % args,flush=True)
