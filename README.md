@@ -30,14 +30,21 @@ https://github.com/twoenter/Hyper2000-zenSDK-bridge
 | Component | Purpose | Instructions |
 | --- | --- | --- |
 | [Node-RED flow](nodered/hyper2000-zensdk-flow.json) | Reads Hyper2000 telemetry and translates zenSDK writes into existing HA actions | [Node-RED README](nodered/README.md) |
-| [Hyper2000 zenSDK Bridge](hyper2000_zensdk_bridge/) | Makes the two Node-RED endpoints accessible at `/properties/report` and `/properties/write` | [Add-on documentation](hyper2000_zensdk_bridge/DOCS.md) |
-
+| [Hyper2000 zenSDK Bridge](hyper2000_zensdk_bridge/) | Makes the two Node-RED endpoints accessible at `/properties/report` (read) and `/properties/write` (write) | [Add-on documentation](hyper2000_zensdk_bridge/DOCS.md) |
 
 Use the bridge when running the standard Home Assistant Node-RED add-on. If your Node-RED installation already exposes the two routes at the HTTP root, you can connect OmniBattery or ZEPHYR directly to it.
 
+## Screenshots
+The brigde working with ZEPHYR
+![working bridge](https://github.com/twoenter/Hyper2000-zenSDK-bridge/blob/main/Screenshot%20ZEPHYR%20(1).png)
+
+The Hyper2000 ZenSDK json report available at `HA IP Address:8089/properties/report`
+
+<img width="255" height="854" alt="image" src="https://github.com/user-attachments/assets/7aecca42-9124-4a1e-9f5d-b6d3b8379b9b" />
+
+
+
 ## Compatibility and status
-
-
 The virtual device acts like a `solarFlow2400AC`; this does not increase the Hyper2000's hardware rating. Only the implemented report/write API is emulated. Physical flash persistence, device reboot behaviour, mDNS discovery and the full zenSDK API are not reproduced. See the [flow limitations](nodered/README.md#limitations).
 
 Keep the HTTP API on a trusted local network. Run one automatic battery controller at a time.
