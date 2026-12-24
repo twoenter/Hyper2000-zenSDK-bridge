@@ -1,11 +1,8 @@
 # Hyper2000 zenSDK Bridge
 
-Release **0.4.0** includes bounded command reporting for delayed Hyper feedback, the HA Action fix and the pack telemetry JavaScript fix. See [release notes and update checks](RELEASE-0.4.0.md).
-
-Use a **Zendure Hyper2000** with **OmniBattery** or **ZEPHYR** through the existing [Zendure-HA integration](https://github.com/Zendure/Zendure-HA).
-
-The Node-RED flow reads the real Hyper2000 entities and exposes a virtual SolarFlow 2400 AC API. The Home Assistant bridge add-on forwards that API from Node-RED's `/endpoint` path to the root paths expected by OmniBattery. Power remains limited to **1200 W per direction**, or a lower configured/device limit.
-
+hyper2000-zensdk-bridge is a Node-RED flow, combined with a Home Assistant add-on, that allows you to use a Zendure Hyper2000 as a ZenSDK-compatible device.
+Import the flow into Node-RED, configure the serial numbers for your Hyper2000 and any connected batteries, and the bridge will return a JSON report, just as a ZenSDK device would.
+This enables you to use applications like Omnibattery and ZEPHYR for advanced control of your Hyper2000-based home battery system!
 No Home Assistant package, extra battery integration or helper entities are required.
 
 ## Install
@@ -18,7 +15,7 @@ Repository URL:
 https://github.com/twoenter/Hyper2000-zenSDK-bridge
 ```
 
-1. Configure your Hyper2000 in Zendure-HA and verify that its entities work.
+1. Configure your Hyper2000 in [Zendure-HA integration](https://github.com/Zendure/Zendure-HA) and verify that its entities work.
 2. Import and configure the [Node-RED flow](nodered/README.md).
 3. Add this repository to the Home Assistant add-on/app store and install **Hyper2000 zenSDK Bridge**.
 4. Configure the bridge's Node-RED base URL, then start it. See the [bridge instructions](hyper2000_zensdk_bridge/DOCS.md).
