@@ -24,7 +24,6 @@ https://github.com/twoenter/Hyper2000-zenSDK-bridge
 4. Configure the bridge's Node-RED base URL, then start it. See the [bridge instructions](hyper2000_zensdk_bridge/DOCS.md).
 5. In OmniBattery, add a **Zendure SolarFlow** using your Home Assistant host IP and port **8089**. Enter the actual capacity of your expansion packs and choose power limits no higher than 1200 W.
 
-The bridge is built on your Home Assistant device during installation. A prebuilt container registry image is not required for this release.
 
 ## Components
 
@@ -33,13 +32,13 @@ The bridge is built on your Home Assistant device during installation. A prebuil
 | [Node-RED flow](nodered/hyper2000-zensdk-flow.json) | Reads Hyper2000 telemetry and translates zenSDK writes into existing HA actions | [Node-RED README](nodered/README.md) |
 | [Hyper2000 zenSDK Bridge](hyper2000_zensdk_bridge/) | Makes the two Node-RED endpoints accessible at `/properties/report` and `/properties/write` | [Add-on documentation](hyper2000_zensdk_bridge/DOCS.md) |
 
-Use the bridge when running the standard Home Assistant Node-RED add-on. If your Node-RED installation already exposes the two routes at the HTTP root, you can connect OmniBattery directly to it.
+
+Use the bridge when running the standard Home Assistant Node-RED add-on. If your Node-RED installation already exposes the two routes at the HTTP root, you can connect OmniBattery or ZEPHYR directly to it.
 
 ## Compatibility and status
 
-A maintainer reported approximately 24 hours of trouble-free operation with a Hyper2000, the Zendure-HA integration, the Home Assistant Node-RED add-on and **OmniBattery 1.6.1** and **ZEPHYR**. Other device firmware, integration versions and installations have not been comprehensively tested. The initial public add-on release is marked experimental.
 
-The virtual device identifies as `solarFlow2400AC`; this does not increase the Hyper2000's hardware rating. Only the implemented report/write API is emulated. Physical flash persistence, device reboot behaviour, mDNS discovery and the full zenSDK API are not reproduced. See the [flow limitations](nodered/README.md#limitations).
+The virtual device acts like a `solarFlow2400AC`; this does not increase the Hyper2000's hardware rating. Only the implemented report/write API is emulated. Physical flash persistence, device reboot behaviour, mDNS discovery and the full zenSDK API are not reproduced. See the [flow limitations](nodered/README.md#limitations).
 
 Keep the HTTP API on a trusted local network. Run one automatic battery controller at a time.
 
