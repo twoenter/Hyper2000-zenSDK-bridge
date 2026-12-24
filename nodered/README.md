@@ -1,6 +1,6 @@
 # Hyper2000 to zenSDK — Node-RED flow
 
-Expose an existing Zendure Hyper2000 as a virtual **SolarFlow 2400 AC** for OmniBattery. The flow reads real Home Assistant entities and translates incoming zenSDK writes into `number.set_value` and `select.select_option` calls. It does not create HA entities or install an HA package.
+Expose an existing Zendure Hyper2000 as a virtual **SolarFlow 2400 AC** for Omnibattery or ZEPHYR. The flow reads real Home Assistant entities and translates incoming zenSDK writes into `number.set_value` and `select.select_option` calls. It does not create HA entities or install an HA package.
 
 [Download the importable flow](https://raw.githubusercontent.com/twoenter/Hyper2000-zenSDK-bridge/main/nodered/hyper2000-zensdk-flow.json)
 
@@ -8,7 +8,6 @@ Expose an existing Zendure Hyper2000 as a virtual **SolarFlow 2400 AC** for Omni
 
 - A working Hyper2000 in the [Zendure-HA integration](https://github.com/Zendure/Zendure-HA).
 - Node-RED with `node-red-contrib-home-assistant-websocket`, supporting Action-node configuration version 7.
-- A connected Home Assistant server configuration with **Enable global context store** enabled. This export reads `global.homeassistant.homeAssistant.states`.
 - The physical AC mode and input/output-limit entities must work manually. Depending on Zendure-HA's configuration, direct limit control may require its fuse group to be **Unused**.
 - For the standard Home Assistant Node-RED add-on: the [Hyper2000 zenSDK Bridge](../hyper2000_zensdk_bridge/DOCS.md), or equivalent root-path forwarding.
 
@@ -18,7 +17,7 @@ The Node-RED Companion integration is not required. Run one automatic battery co
 
 1. Download `hyper2000-zensdk-flow.json` from this repository. Make sure no other flow handles the same two HTTP routes.
 2. Import `hyper2000-zensdk-flow.json` using Node-RED's Import dialog.
-3. Open **Configuration — edit here**. Set the actual **Hyper2000 serial number**, not an expansion-pack serial.
+3. Open **Configuration — edit here**. Set the actual **Hyper2000 serial number**, not an accupack serial.
 4. Check `prefix` and every entity mapping against Developer Tools → States in Home Assistant. The default prefix is `hyper2000`; your installation might use `hyper_2000` or another name.
 5. Link **Control existing Hyper entity** to your HA server. Enable global context storage in that server configuration. Reuse one HA server configuration rather than creating duplicate connections.
 6. Deploy and test the direct report URL before adding the bridge or enabling automatic control.
@@ -38,7 +37,7 @@ msg.cfg = {
 
 This is an excerpt, not a replacement for the complete node. Set `control: false` if you want to verify telemetry with writes disabled. Set it back to `true` before control tests. The configured ceilings must be integer watts between 0 and 1200.
 
-The blue Action node is already configured for validated `msg.payload` input. Keep **Block Input Overrides disabled** and its fallback action set to `number.set_value`. The dispatcher builds a new payload from its validated plan, so HTTP clients cannot supply arbitrary HA actions or targets. The version 0.2.1 fix for the empty-action validation error is included.
+The blue Action node is already configured for validated `msg.payload` input. Keep **Block Input Overrides disabled** and its fallback action set to `number.set_value`. 
 
 ## Entity mapping
 
