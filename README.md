@@ -19,7 +19,7 @@ https://github.com/twoenter/Hyper2000-zenSDK-bridge
 2. Import and configure the [Node-RED flow](nodered/README.md).
 3. Add this repository to the Home Assistant add-on/app store and install **Hyper2000 zenSDK Bridge**.
 4. Configure the bridge's Node-RED base URL, then start it. See the [bridge instructions](hyper2000_zensdk_bridge/DOCS.md).
-5. In OmniBattery, add a **Zendure SolarFlow** using your Home Assistant host IP and port **8089**. Enter the actual capacity of your expansion packs and choose power limits no higher than 1200 W.
+5. In OmniBattery or ZEPHYR, add a **Zendure SolarFlow** using your Home Assistant host IP and port **8089**. Enter the actual capacity of your expansion packs and choose power limits no higher than 1200 W.
 
 
 ## Components
